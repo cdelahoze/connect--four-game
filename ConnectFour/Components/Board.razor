@@ -1,0 +1,124 @@
+@inject GameState State
+@using System.Drawing
+
+<HeadContent>
+    <style>
+            :root {
+                --board-bg:
+                    @ColorTranslator.ToHtml(BoardColor)
+                ;
+                --player1:
+                    @ColorTranslator.ToHtml(Player1Color)
+                ;
+                --player2:
+                    @ColorTranslator.ToHtml(Player2Color)
+                ;
+            }
+    </style>
+</HeadContent>
+
+
+
+<nav>
+    @for (byte i = 0; i < 7; i++)
+    {
+        var col = i;
+        <span title="Click to play a piece" @onclick="() => PlayPiece(col)">🔽</span>
+    }
+</nav>
+
+<article>
+    @winnerMessage <button style="@ResetStyle" @onclick="ResetGame">Reset the game</button>
+    <br />
+    <span class="alert-danger">@errorMessage</span>
+    <span class="alert-info">@CurrentTurn</span>
+    <br />
+    <h5>Keep track of consecutive wins for each player.</h5>
+    <span>
+        <span style="color: var(--player1); font-weight: bold;">Player 1 wins: @winCounts[1]</span>
+        &nbsp;|&nbsp;
+        <span style="color: var(--player2); font-weight: bold;">Player 2 wins: @winCounts[2]</span>
+    </span>
+</article>
+
+<div>
+    <div class="board">
+        @for (var i = 0; i < 42; i++)
+        {
+            <span class="container">
+                <span></span>
+            </span>
+        }
+    </div>
+    @for (var i = 0; i < 42; i++)
+    {
+        <span class="@pieces[i]"></span>
+    }
+</div>
+
+@code {
+    private string[] pieces = new string[42];
+    private string winnerMessage = string.Empty;
+    private string errorMessage = string.Empty;
+
+    //1. Array of size 3 (index 1 = player1, index 2 = player2)
+    private int[] winCounts = new int[3]; // índice 1 = jugador 1, índice 2 = jugador 2
+
+    private string CurrentTurn => (winnerMessage == string.Empty) ? $"Player {State.PlayerTurn}'s Turn" : "";
+    private string ResetStyle => (winnerMessage == string.Empty) ? "display: none;" : "";
+
+    [Parameter]
+    public Color BoardColor { get; set; } = ColorTranslator.FromHtml("yellow");
+
+    [Parameter]
+    public Color Player1Color { get; set; } = ColorTranslator.FromHtml("red");
+
+    [Parameter]
+    public Color Player2Color { get; set; } = ColorTranslator.FromHtml("blue");
+
+
+    protected override void OnInitialized()
+    {
+        State.ResetBoard();
+    }
+
+    private void PlayPiece(byte col)
+    {
+        errorMessage = string.Empty;
+        try
+        {
+            var player = State.PlayerTurn;
+            var turn = State.CurrentTurn;
+            var landingRow = State.PlayPiece(col);
+            pieces[turn] = $"player{player} col{col} drop{landingRow}";
+            var result = State.CheckForWin();
+            if (result != GameState.WinState.No_Winner)
+            {
+                if (result == GameState.WinState.Tie)
+                {
+                    winnerMessage = "It's a tie!";
+                }
+                else
+                {
+                    winnerMessage = $"Player {player} wins!";
+                    winCounts[player]++; //2. It increases only when there is an actual winner (not in the event of a tie).
+                                         //3. UI — Count displayed on screen: Player 1 wins: X | Player 2 wins: Y
+                }
+            }
+        }
+        catch (Exception ex)
+        {
+            errorMessage = ex.Message;
+        }
+    }
+
+    private void ResetGame()
+    {
+        State.ResetBoard();
+        winnerMessage = string.Empty;
+        errorMessage = string.Empty;
+        pieces = new string[42];
+        // 4. The array is not reset in ResetGame, so the count persists between games.
+    }
+}
+
